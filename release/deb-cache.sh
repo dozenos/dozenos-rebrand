@@ -13,7 +13,9 @@
 # package (or changed recipe/toolchain input) misses and rebuilds. A cache
 # wipe degrades to a full rebuild, never to a wrong ISO.
 #
-# KEY MATERIAL for a build unit (a scripts/package-build/<dir> recipe):
+# KEY MATERIAL for a build unit (a scripts/package-build/<dir> recipe;
+# unit "linux-kernel" also covers vpp -- the kernel leg builds vpp inside
+# itself, see dozenos-nightly-build's discover-job comment):
 #   - the recipe dir's git TREE hash (covers every recipe file change)
 #   - each package.toml [[packages]] entry whose commit_id is a BRANCH
 #     (rolling, stable/*, empty, ...): the branch's live remote SHA via
@@ -182,7 +184,9 @@ def is_pinned(cid):
     return any(p.search(cid) for p in PINNED)
 
 def unit_dirs(u):
-    return [u]
+    # The linux-kernel leg also builds vpp inside itself (accel-ppp-ng
+    # links HAVE_VPP=1) -- see dozenos-nightly-build's discover comment.
+    return [u, 'vpp'] if u == 'linux-kernel' else [u]
 
 g = json.load(open(graph_path))
 reverse = {k: v for k, v in g.get('reverse_dependencies', {}).items()}

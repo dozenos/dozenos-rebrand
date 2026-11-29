@@ -100,7 +100,7 @@ echo "== [10] i40e (linux-kernel --packages block, no directory of its own) =="
 assert_units "i40e" "i40e" '[{"recipe":"linux-kernel","kernel_blocks":["i40e","linux-kernel"]}]'
 
 echo "== [11] accel-ppp-ng resolved alone -> linux-kernel unit (NOT scripts/package-build/accel-ppp-ng) =="
-assert_units "accel-ppp-ng" "accel-ppp-ng" '[{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]}]'
+assert_units "accel-ppp-ng (via strongswan? no -- via vpp)" "accel-ppp-ng" '[{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]}]'
 
 echo "== [12] DEDUP: libpam-tacplus -> {libpam-tacplus, libnss-tacplus}, both -> tacacs, ONE unit =="
 assert_units "libpam-tacplus dedup" "libpam-tacplus" '[{"recipe":"tacacs"}]'
@@ -115,8 +115,8 @@ else
 fi
 assert_units "isc-kea-common dedup (5 nodes -> 1 unit)" "isc-kea-common" '[{"recipe":"isc-kea"}]'
 
-echo "== [14] DEDUP: dozenos-vpp-patches -> vpp unit only =="
-assert_units "dozenos-vpp-patches" "dozenos-vpp-patches" '[{"recipe":"vpp"}]'
+echo "== [14] DEDUP: dozenos-vpp-patches -> vpp unit + linux-kernel(accel-ppp-ng) unit, exactly 2 =="
+assert_units "dozenos-vpp-patches" "dozenos-vpp-patches" '[{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]},{"recipe":"vpp"}]'
 
 echo "== [15] DEDUP: linux-kernel itself -> ONE unit, kernel_blocks = full known family + itself =="
 GOT15=$("$SCRIPT" linux-kernel 2>/dev/null)

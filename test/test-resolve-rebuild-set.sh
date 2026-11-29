@@ -13,10 +13,11 @@
 # scratch directory; never touches github.com.
 #
 # Asserts:
-#   1. vpp            -> {vpp}
+#   1. vpp            -> {accel-ppp-ng, vpp}
 #   2. linux-kernel    -> kernel + every known OOT dependent (block names,
 #                         NOT .deb names -- see dep-graph.json's naming
-#                         note), including mlnx and accel-ppp-ng
+#                         note), including mlnx and the vpp-shared
+#                         accel-ppp-ng
 #   3. vyconf          -> {dozenos-1x, libdozenosconfig0, vyconf} (2-hop
 #                         transitive closure)
 #   4. dozenos1x-config -> same libdozenosconfig0 -> dozenos-1x chain
@@ -83,8 +84,8 @@ $expected"
   rm -f /tmp/resolve-rebuild-set.stderr.$$
 }
 
-echo "== [1] vpp -> vpp =="
-assert_closure "vpp" "vpp" "vpp"
+echo "== [1] vpp -> vpp + accel-ppp-ng =="
+assert_closure "vpp" "vpp" "$(printf 'accel-ppp-ng\nvpp')"
 
 echo "== [2] linux-kernel -> kernel + all known OOT dependents (item #16: + igb, qat) =="
 assert_closure "linux-kernel" "linux-kernel" "$(printf 'accel-ppp-ng\ni40e\niavf\nice\nigb\nipt-netflow\nixgbe\nixgbevf\njool\nlinux-kernel\nmlnx\nnat-rtsp\nqat\nrealtek-r8126\nrealtek-r8152')"
@@ -110,8 +111,8 @@ assert_closure "libtac2" "libtac2" "$(printf 'libnss-tacplus\nlibpam-tacplus\nli
 echo "== [8b] libtacplus-map1 -> libnss-tacplus + libpam-tacplus =="
 assert_closure "libtacplus-map1" "libtacplus-map1" "$(printf 'libnss-tacplus\nlibpam-tacplus\nlibtacplus-map1')"
 
-echo "== [8c] item #16 new edge: dozenos-vpp-patches -> vpp =="
-assert_closure "dozenos-vpp-patches" "dozenos-vpp-patches" "$(printf 'dozenos-vpp-patches\nvpp')"
+echo "== [8c] item #16 new edge: dozenos-vpp-patches -> vpp -> accel-ppp-ng (2-hop) =="
+assert_closure "dozenos-vpp-patches" "dozenos-vpp-patches" "$(printf 'accel-ppp-ng\ndozenos-vpp-patches\nvpp')"
 
 echo "== [8d] item #16 new edge: wpa -> hostap =="
 assert_closure "wpa" "wpa" "$(printf 'hostap\nwpa')"
@@ -172,7 +173,7 @@ if printf '%s' "$JSON_GOT" | jq -e '. == (. | sort)' >/dev/null 2>&1; then
 else
   bad "--json: not a sorted JSON array: $JSON_GOT"
 fi
-EXPECTED_JSON='["vpp"]'
+EXPECTED_JSON='["accel-ppp-ng","vpp"]'
 if [ "$JSON_GOT" = "$EXPECTED_JSON" ]; then
   ok "--json: matches expected vpp closure"
 else

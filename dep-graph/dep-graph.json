@@ -82,6 +82,9 @@
     "not require a firmware rebuild (unlike every other OOT module here)."
   ],
   "reverse_dependencies": {
+    "vpp": [
+      "accel-ppp-ng"
+    ],
     "linux-kernel": [
       "i40e",
       "iavf",
@@ -195,7 +198,7 @@
     "zerotier-one": []
   },
   "_notes": {
-    "accel-ppp-ng": "Built inside scripts/package-build/linux-kernel/ (one of its package.toml blocks; its ipoe/vlan_mon kernel modules are OOT, built against the exact kernel ABI), so a linux-kernel change rebuilds it. It links against the vpp-dev/libvppinfra-dev packages that build-accel-ppp-ng.sh downloads from the APT repository (upstream T7935), not against the DozenOS vpp build, so it has no vpp edge.",
+    "accel-ppp-ng": "Has TWO known upstream triggers, both recorded above: vpp (build-accel-ppp-ng.sh builds vpp first and links HAVE_VPP=1 against vpp-dev/libvppinfra-dev) AND linux-kernel (accel-ppp-ng is itself one of linux-kernel's package.toml blocks -- its ipoe/vlan_mon kernel modules are OOT, built against the exact kernel ABI, same as every other OOT module below). A change to either vpp or linux-kernel must rebuild accel-ppp-ng -- this is not a duplicate, it is two independent real edges converging on one package. Unlike its vpp edge, accel-ppp-ng has NO separate scripts/package-build/accel-ppp-ng/ directory of its own -- both edges resolve to the SAME build (inside scripts/package-build/linux-kernel/, see the naming note above), which is why rebuild-dispatch.yml's build job special-cases every linux-kernel-family name (including accel-ppp-ng) onto one combined job rather than the generic per-directory build path.",
     "mlnx": "Mellanox OFED, built by scripts/package-build/linux-kernel/build-mellanox-ofed.sh (see MLNX-AND-DWARF.md). Not currently produced by the local build trial, but it is one of linux-kernel's bespoke blocks and needs the same kernel-ABI match as every other OOT module, so it is included as a linux-kernel dependent.",
     "libdozenosconfig0_chain": "dozenos-1x's OCaml config libs: vyconf and dozenos1x-config (renamed vyos1x-config) are opam-pinned into libdozenosconfig0, which dozenos-1x itself depends on. Build order is vyconf/dozenos1x-config -> libdozenosconfig0 -> dozenos-1x; this reverse map therefore routes a vyconf OR dozenos1x-config change through libdozenosconfig0 and on to dozenos-1x (transitive closure, see resolve-rebuild-set.sh).",
     "generic_iso_hard_deps_not_modeled_here": "The 'Generic-ISO HARD deps' from the project dep-graph memory (dozenos-1x hard-Depends the full vpp set incl vpp-dev; development.toml requires dozenos-1x-smoketest; vyatta-cfg exact-pins bash-completion = 1:2.8-6) are Depends/pin RELATIONSHIPS inside package metadata and the ISO package-list, not build-time source dependencies that require a REBUILD of the depending package when the dependency changes -- dozenos-1x already appears as a rebuild target via the libdozenosconfig0 chain above for its own reasons. Item #16 verified all three against the real upstream debian/control files (see the top-level 'iso_hard_deps' section below for the exact quotes + how the ISO build / ephemeral-apt-repo consume them) and confirmed they are correctly NOT encoded as reverse-dependency edges here: encoding a Depends:/pin as a 'must rebuild' edge would be a different (and wrong) claim -- these three are asserted at ISO-assembly/apt-resolve time instead, not at rebuild-fanout time.",
@@ -438,8 +441,8 @@
         "kernel_block": null
       },
       "dozenos-vpp-patches": {
-        "recipe": "vpp",
-        "kernel_block": null
+        "recipe": "linux-kernel",
+        "kernel_block": "accel-ppp-ng"
       },
       "dozenos1x-config": {
         "recipe": "dozenos-1x",
@@ -694,8 +697,8 @@
         "kernel_block": null
       },
       "vpp": {
-        "recipe": "vpp",
-        "kernel_block": null
+        "recipe": "linux-kernel",
+        "kernel_block": "accel-ppp-ng"
       },
       "vyatta-biosdevname": {
         "recipe": "vyatta-biosdevname",
@@ -746,7 +749,7 @@
       "dozenos-vpp-patches (package.toml block name, and a REAL dozenos/* mirror repo)": "scripts/package-build/vpp/package.toml declares 2 [[packages]] blocks: dozenos-vpp-patches, vpp (confirmed by reading that file on the reproduced tree). dozenos-vpp-patches's own build_cmd is `/bin/true` (a no-op fetch-only block) -- the vpp block's pre_build_hook rsyncs dozenos-vpp-patches' own cloned tree in and git-am's every patch during the SAME 'vpp' recipe invocation. Build unit for dozenos-vpp-patches/vpp: recipe 'vpp' (one build produces both).",
       "vyconf / dozenos1x-config / libdozenosconfig0": "NONE of these three have a scripts/package-build/ directory of their own -- they are OCaml libraries opam-pinned FROM WITHIN the dozenos-1x (upstream vyos-1x) source tree's own libdozenosconfig/Makefile (`opam pin add dozenos1x-config https://github.com/dozenos/dozenos1x-config.git#<sha>`, `opam pin add vyconf https://github.com/dozenos/vyconf.git#<sha>` -- confirmed in REPOINT-AUDIT.md's own audit of that exact Makefile), built as part of the SAME dozenos-1x recipe invocation (libdozenosconfig0 is the resulting .so/.deb dozenos-1x's own debian/control ships, per LANDMINES.md's soname note). Build unit for vyconf/dozenos1x-config/libdozenosconfig0: recipe 'dozenos-1x' (there is no separate build step -- a vyconf or dozenos1x-config mirror change requires re-running the dozenos-1x recipe so its opam pin re-fetches the changed ref).",
       "accel-ppp-ng (linux-kernel block, NOT scripts/package-build/accel-ppp-ng)": "accel-ppp-ng has TWO upstream triggers (vpp and linux-kernel, see dep-graph.json's pre-existing '_notes.accel-ppp-ng') but only ONE real build location: linux-kernel/package.toml's own 'accel-ppp-ng' block (build_cmd 'build_accel_ppp_ng', confirmed by reading linux-kernel/build.py). There is no scripts/package-build/accel-ppp-ng/ directory. Build unit: { recipe: 'linux-kernel', kernel_block: 'accel-ppp-ng' } regardless of which of its two triggers fired.",
-      "vpp / dozenos-vpp-patches": "Mapped to the standalone 'vpp' unit (scripts/package-build/vpp/), the sole source of the vpp .debs in the image. build-accel-ppp-ng.sh no longer builds vpp or copies vpp .debs into linux-kernel/ (upstream T7935)."
+      "vpp / dozenos-vpp-patches": "Mapped to the linux-kernel unit, NOT a standalone 'vpp' unit: the kernel family's build-accel-ppp-ng.sh builds vpp itself (HAVE_VPP) and copies the vpp .debs into linux-kernel/ ('CI will get VPP .deb here'), so linux-kernel is the SINGLE vpp source -- a standalone vpp build produces a second, differently-versioned vpp set (the 2026-07-08 ISO apt-pool dup) and its unit-'vpp' cache entries are consumed by nobody (the nightly matrix has no vpp leg). kernel_block 'accel-ppp-ng' names the block whose build script actually produces the vpp debs."
     }
   }
 }
