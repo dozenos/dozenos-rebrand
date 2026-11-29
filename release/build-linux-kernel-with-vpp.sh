@@ -6,7 +6,9 @@
 # its APT repository (build-accel-ppp-ng.sh, apt Candidate). DozenOS has no
 # such repository, so this script:
 #   1. builds the vpp recipe,
-#   2. serves those .debs as a local apt source,
+#   2. serves those .debs as a local apt source and disables every apt
+#      source that names packages.vyos.net (its vpp sorts higher:
+#      ~vyos > ~dozenos),
 #   3. fails unless apt resolves every vpp package build-accel-ppp-ng.sh
 #      downloads to exactly that build,
 #   4. builds the kernel family,
@@ -16,7 +18,9 @@
 set -euo pipefail
 
 VPP_PACKAGES=(vpp vpp-dev libvppinfra libvppinfra-dev)
-SOURCES_LIST="${DOZENOS_VPP_SOURCES_LIST:-/etc/apt/sources.list.d/dozenos-vpp.list}"
+APT_SOURCES_DIR="${DOZENOS_APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
+SOURCES_LIST="$APT_SOURCES_DIR/dozenos-vpp.list"
+UPSTREAM_REPO_HOST=packages.vyos.net
 WORK="${DOZENOS_VPP_WORK:-/tmp/dozenos-vpp}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PB=scripts/package-build
@@ -63,6 +67,13 @@ done
 echo "I: build-linux-kernel-with-vpp: step 2/5 -- local apt source for the vpp .debs"
 "$HERE/make-ephemeral-apt-repo.sh" "$WORK/debs" "$WORK/repo" \
   --arch "$(dpkg --print-architecture)" >/dev/null
+while IFS= read -r src; do
+  echo "I: build-linux-kernel-with-vpp: disabling apt source $src ($UPSTREAM_REPO_HOST)"
+  sudo mv "$src" "$src.disabled"
+done < <(grep -lF "$UPSTREAM_REPO_HOST" "$APT_SOURCES_DIR"/*.list "$APT_SOURCES_DIR"/*.sources 2>/dev/null || true)
+if grep -sF "$UPSTREAM_REPO_HOST" "$(dirname "$APT_SOURCES_DIR")/sources.list" | grep -qv '^[[:space:]]*#'; then
+  die "$(dirname "$APT_SOURCES_DIR")/sources.list names $UPSTREAM_REPO_HOST -- cannot disable it safely"
+fi
 printf 'deb [trusted=yes] file:%s rolling main\n' "$WORK/repo" | sudo tee "$SOURCES_LIST" >/dev/null
 sudo apt-get update
 

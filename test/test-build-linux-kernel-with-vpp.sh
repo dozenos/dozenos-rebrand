@@ -23,7 +23,8 @@ done
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-VPP_VERSION="25.10.0-65.dozenos20261019233412.9438e0369"
+VPP_VERSION="25.10.0-65~dozenos20261019233412.0bfffcb0f"
+VYOS_VERSION="25.10.0-65~vyos20261019233412.341253713"
 ARCH=$(dpkg --print-architecture)
 
 STUBS="$WORK/stubs"
@@ -68,10 +69,12 @@ cat > "$STUBS/apt-cache" <<'EOF'
 pkg="$2"
 if [ -n "${FAKE_CANDIDATE_OVERRIDE:-}" ] && [ "$pkg" = "vpp-dev" ]; then
   cand="$FAKE_CANDIDATE_OVERRIDE"
-elif grep -q "file:" "$DOZENOS_VPP_SOURCES_LIST" 2>/dev/null; then
+elif grep -qsF packages.vyos.net "$DOZENOS_APT_SOURCES_DIR"/*.list; then
+  cand="$FAKE_VYOS_VERSION"
+elif grep -qsF "file:" "$DOZENOS_APT_SOURCES_DIR/dozenos-vpp.list"; then
   cand="$FAKE_VPP_VERSION"
 else
-  cand="25.10.0-65~vyos20261019233412.341253713"
+  cand=""
 fi
 printf '%s:\n  Installed: (none)\n  Candidate: %s\n' "$pkg" "$cand"
 EOF
@@ -82,9 +85,14 @@ run_case() {
   local label="$1"; shift
   local root="$WORK/$label"
   rm -rf "$root"
-  mkdir -p "$root/scripts/package-build/vpp" "$root/scripts/package-build/linux-kernel"
+  mkdir -p "$root/scripts/package-build/vpp" "$root/scripts/package-build/linux-kernel" \
+    "$root/apt/sources.list.d"
+  echo "deb https://packages.vyos.net/repositories/rolling rolling main" > "$root/apt/sources.list.d/vyos-dev.list"
+  echo "deb http://deb.debian.org/debian bookworm main" > "$root/apt/sources.list.d/debian.list"
+  [ -n "${SEED_SOURCES_LIST:-}" ] && echo "$SEED_SOURCES_LIST" > "$root/apt/sources.list"
   (cd "$root" && env PATH="$STUBS:$PATH" FAKE_ARCH="$ARCH" FAKE_VPP_VERSION="$VPP_VERSION" \
-     DOZENOS_VPP_SOURCES_LIST="$root/dozenos-vpp.list" DOZENOS_VPP_WORK="$root/work" \
+     FAKE_VYOS_VERSION="$VYOS_VERSION" \
+     DOZENOS_APT_SOURCES_DIR="$root/apt/sources.list.d" DOZENOS_VPP_WORK="$root/work" \
      "$@" "$SCRIPT" >"$root/out.log" 2>&1)
   echo "$? $root"
 }
@@ -92,10 +100,21 @@ run_case() {
 echo "== success path =="
 read -r rc root < <(run_case ok)
 if [ "$rc" -eq 0 ]; then ok "exits 0"; else bad "exits $rc: $(tail -3 "$root/out.log")"; fi
-if grep -q "^deb \[trusted=yes\] file:$root/work/repo rolling main$" "$root/dozenos-vpp.list"; then
+if grep -q "^deb \[trusted=yes\] file:$root/work/repo rolling main$" "$root/apt/sources.list.d/dozenos-vpp.list"; then
   ok "local apt source written"
 else
-  bad "local apt source line missing: $(cat "$root/dozenos-vpp.list" 2>/dev/null)"
+  bad "local apt source line missing: $(cat "$root/apt/sources.list.d/dozenos-vpp.list" 2>/dev/null)"
+fi
+if [ ! -e "$root/apt/sources.list.d/vyos-dev.list" ] && [ -e "$root/apt/sources.list.d/vyos-dev.list.disabled" ] \
+   && [ -e "$root/apt/sources.list.d/debian.list" ]; then
+  ok "packages.vyos.net source disabled, other sources kept"
+else
+  bad "apt sources after run: $(ls "$root/apt/sources.list.d")"
+fi
+if dpkg --compare-versions "$VYOS_VERSION" gt "$VPP_VERSION"; then
+  ok "fixture keeps the real order: upstream ~vyos sorts above local ~dozenos"
+else
+  bad "fixture version order changed"
 fi
 n=$(find "$root/scripts/package-build/linux-kernel" -maxdepth 1 -name 'vpp-dev_*.deb' | wc -l)
 if [ "$n" -eq 1 ]; then ok "vpp-dev shipped exactly once in linux-kernel/"; else bad "vpp-dev count in linux-kernel/: $n"; fi
@@ -114,6 +133,14 @@ if find "$root/scripts/package-build/linux-kernel" -name 'linux-image-*' | grep 
   bad "linux-kernel was built after a mismatch"
 else
   ok "linux-kernel not built after a mismatch"
+fi
+
+echo "== packages.vyos.net in sources.list =="
+read -r rc root < <(SEED_SOURCES_LIST="deb https://packages.vyos.net/repositories/rolling rolling main" run_case srclist)
+if [ "$rc" -ne 0 ] && grep -qF "sources.list names packages.vyos.net -- cannot disable it safely" "$root/out.log"; then
+  ok "fails when sources.list names packages.vyos.net"
+else
+  bad "rc=$rc: $(grep '^E:' "$root/out.log")"
 fi
 
 echo "== missing local .deb =="
