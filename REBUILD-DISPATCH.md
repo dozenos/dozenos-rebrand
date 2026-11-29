@@ -159,9 +159,10 @@ item #16. `linux-firmware` is deliberately excluded from the OOT-dependent
 set: firmware blobs are not recompiled against a specific kernel vermagic,
 unlike every other OOT module here.
 
-**`accel-ppp-ng` has two independent triggers**, both real: `vpp` (its
-`build-accel-ppp-ng.sh` builds `vpp` first and links `HAVE_VPP=1` against
-`vpp-dev`/`libvppinfra-dev`) *and* `linux-kernel` (`accel-ppp-ng` is itself
+**`accel-ppp-ng` has two independent triggers**, both real: `vpp` (it
+compiles against the DozenOS `vpp-dev`/`libvppinfra-dev`, which
+`release/build-linux-kernel-with-vpp.sh` builds first in the same leg and
+serves as a local apt source) *and* `linux-kernel` (`accel-ppp-ng` is itself
 one of `linux-kernel`'s `package.toml` blocks — its `ipoe`/`vlan_mon` kernel
 modules are OOT, same kernel-ABI coupling as every other OOT module). Both
 edges resolve to the *same* build (inside `scripts/package-build/linux-kernel/`),
@@ -555,7 +556,7 @@ independent sender copies. `sync.yml.template`'s byte-stability guarantee
   $ nodes-to-build-units.sh vyconf          # opam-pin alias, no recipe dir
   [{"recipe":"dozenos-1x"}]
   $ nodes-to-build-units.sh dozenos-vpp-patches
-  [{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]},{"recipe":"vpp"}]
+  [{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]}]
   $ nodes-to-build-units.sh squid           # flagged unmappable
   []   # + a warning on stderr, exit 0
   ```

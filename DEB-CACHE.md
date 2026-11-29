@@ -18,7 +18,8 @@ linux-kernel store excluded — see §4). Cross-references: `DISTRIBUTION.md`
 
 A package build is a pure function of its inputs. The cache key for a build
 unit (a `scripts/package-build/<dir>` recipe; unit `linux-kernel` also
-covers `vpp`, which the kernel leg builds internally) hashes exactly:
+covers `vpp`, which the kernel leg builds first — see
+`release/build-linux-kernel-with-vpp.sh`) hashes exactly:
 
 1. **The recipe dir's git tree hash** — any recipe edit, pin bump, patch.
 2. **Branch-tracking scm entries** in the unit's `package.toml`s: entries

@@ -14,8 +14,8 @@
 # wipe degrades to a full rebuild, never to a wrong ISO.
 #
 # KEY MATERIAL for a build unit (a scripts/package-build/<dir> recipe;
-# unit "linux-kernel" also covers vpp -- the kernel leg builds vpp inside
-# itself, see dozenos-nightly-build's discover-job comment):
+# unit "linux-kernel" also covers vpp -- the kernel leg builds vpp first,
+# see build-linux-kernel-with-vpp.sh):
 #   - the recipe dir's git TREE hash (covers every recipe file change)
 #   - each package.toml [[packages]] entry whose commit_id is a BRANCH
 #     (rolling, stable/*, empty, ...): the branch's live remote SHA via
@@ -184,8 +184,7 @@ def is_pinned(cid):
     return any(p.search(cid) for p in PINNED)
 
 def unit_dirs(u):
-    # The linux-kernel leg also builds vpp inside itself (accel-ppp-ng
-    # links HAVE_VPP=1) -- see dozenos-nightly-build's discover comment.
+    # The linux-kernel leg also builds vpp (build-linux-kernel-with-vpp.sh).
     return [u, 'vpp'] if u == 'linux-kernel' else [u]
 
 g = json.load(open(graph_path))
@@ -208,6 +207,15 @@ try:
 except OSError:
     fail(f'cannot read {rt}')
 material.add(f'global rename-transform.sh {h}')
+
+if unit == 'linux-kernel':
+    for rel in ('release/build-linux-kernel-with-vpp.sh',
+                'release/make-ephemeral-apt-repo.sh'):
+        try:
+            h = hashlib.sha256(open(f'{rebrand}/{rel}', 'rb').read()).hexdigest()
+        except OSError:
+            fail(f'cannot read {rebrand}/{rel}')
+        material.add(f'driver {rel} {h}')
 
 # ---- recipe-dir set: the unit + its forward transitive dep closure -------
 # Every node in the closure is processed exactly once AT POP TIME (mirror

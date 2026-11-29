@@ -68,13 +68,11 @@ jobs:
           AFTER: ${{ github.event.after }}
         run: |
           set -euo pipefail
-          # vpp folds into the linux-kernel unit: the kernel family's
-          # build-accel-ppp-ng.sh builds vpp itself (HAVE_VPP) and its debs
-          # ship from linux-kernel/, so a standalone vpp leg would produce a
-          # second, differently-versioned vpp set (the exact dup that broke
-          # the ISO apt pool -- see dozenos-nightly-build's discover
-          # comment). shim-signed is
-          # excluded: its Build-Depends pins `shim-unsigned (= <ver>+dozenos1)`,
+          # vpp folds into the linux-kernel unit: that leg builds vpp first
+          # for accel-ppp-ng and ships its debs from linux-kernel/
+          # (dozenos-rebrand/release/build-linux-kernel-with-vpp.sh), so a
+          # standalone vpp leg would add a duplicate vpp set to the ISO apt
+          # pool. shim-signed is excluded: its Build-Depends pins `shim-unsigned (= <ver>+dozenos1)`,
           # a Secure Boot shim DozenOS deliberately does not rebuild (the
           # ISO uses Debian's stock shim-signed -- see
           # dozenos-rebrand/SB-SIGNING.md); the recipe dir stays in-tree
@@ -212,15 +210,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ matrix.pkg }}" = "linux-kernel" ]; then
-            # Bespoke driver, FULL-family build (kernel + every OOT block +
-            # vpp) -- same branch and rationale as rebuild-dispatch.yml's
+            # Bespoke driver, FULL-family build (vpp, then kernel + every
+            # OOT block) -- same branch and rationale as rebuild-dispatch.yml's
             # build step.
             docker run --rm \
               -e PYTHONUNBUFFERED=1 \
               -v "${{ github.workspace }}/dozenos-build:/dozenos" \
+              -v "${{ github.workspace }}/dozenos-rebrand:/dozenos-rebrand:ro" \
               -w /dozenos \
               ghcr.io/dozenos/dozenos-build:rolling \
-              bash -c "cd scripts/package-build/linux-kernel && python3 build.py" 2>&1 | tee "$RUNNER_TEMP/build.log"
+              /dozenos-rebrand/release/build-linux-kernel-with-vpp.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
           else
             docker run --rm \
               -e PYTHONUNBUFFERED=1 \

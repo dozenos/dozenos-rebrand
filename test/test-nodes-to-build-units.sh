@@ -115,8 +115,8 @@ else
 fi
 assert_units "isc-kea-common dedup (5 nodes -> 1 unit)" "isc-kea-common" '[{"recipe":"isc-kea"}]'
 
-echo "== [14] DEDUP: dozenos-vpp-patches -> vpp unit + linux-kernel(accel-ppp-ng) unit, exactly 2 =="
-assert_units "dozenos-vpp-patches" "dozenos-vpp-patches" '[{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]},{"recipe":"vpp"}]'
+echo "== [14] DEDUP: dozenos-vpp-patches -> ONE linux-kernel unit (vpp builds inside it) =="
+assert_units "dozenos-vpp-patches" "dozenos-vpp-patches" '[{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]}]'
 
 echo "== [15] DEDUP: linux-kernel itself -> ONE unit, kernel_blocks = full known family + itself =="
 GOT15=$("$SCRIPT" linux-kernel 2>/dev/null)
