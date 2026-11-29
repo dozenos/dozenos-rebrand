@@ -49,7 +49,7 @@ echo 1 > "$PB/.gitignore"
 git -C "$REPO" add -A
 git -C "$REPO" commit -q -m base
 BASE=$(git -C "$REPO" rev-parse HEAD)
-FULL='["ddclient","frr","linux-kernel"]'
+FULL='["ddclient","frr","linux-kernel","vpp"]'
 
 # discover_from <before-sha>: prints "<packages> <any>" for BEFORE..HEAD.
 discover_from() {
@@ -76,7 +76,7 @@ case_change() {
 echo "== rebuild-packages.yml discover (push) =="
 case_change "one recipe changed" '["frr"] true' \
   'echo 2 > scripts/package-build/frr/package.toml'
-case_change "vpp folds into linux-kernel" '["linux-kernel"] true' \
+case_change "vpp is its own unit" '["vpp"] true' \
   'echo 2 > scripts/package-build/vpp/package.toml'
 case_change "excluded recipes only" '[] false' \
   'echo 2 > scripts/package-build/shim-signed/package.toml; echo 2 > scripts/package-build/unionfs-fuse/package.toml'

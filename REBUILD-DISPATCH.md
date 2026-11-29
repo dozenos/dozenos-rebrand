@@ -120,7 +120,6 @@ known from the local-build powerloop (`memory/dozenos-build-dependency-graph.md`
 
 | Trigger | Dependents (rebuild set added) |
 |---|---|
-| `vpp` | `accel-ppp-ng` |
 | `linux-kernel` | `i40e`, `iavf`, `ice`, `ixgbe`, `ixgbevf`, `realtek-r8126`, `realtek-r8152`, `jool`, `nat-rtsp`, `ipt-netflow`, `accel-ppp-ng`, `mlnx` |
 | `vyconf` | `libdozenosconfig0` (→ `dozenos-1x`, 2nd hop) |
 | `dozenos1x-config` | `libdozenosconfig0` (→ `dozenos-1x`, 2nd hop) |
@@ -159,14 +158,13 @@ item #16. `linux-firmware` is deliberately excluded from the OOT-dependent
 set: firmware blobs are not recompiled against a specific kernel vermagic,
 unlike every other OOT module here.
 
-**`accel-ppp-ng` has two independent triggers**, both real: `vpp` (its
-`build-accel-ppp-ng.sh` builds `vpp` first and links `HAVE_VPP=1` against
-`vpp-dev`/`libvppinfra-dev`) *and* `linux-kernel` (`accel-ppp-ng` is itself
-one of `linux-kernel`'s `package.toml` blocks — its `ipoe`/`vlan_mon` kernel
-modules are OOT, same kernel-ABI coupling as every other OOT module). Both
-edges resolve to the *same* build (inside `scripts/package-build/linux-kernel/`),
-which is exactly why the build job's `linux-kernel`-family special case
-(below) covers `accel-ppp-ng` too, not a separate `scripts/package-build/accel-ppp-ng/`
+**`accel-ppp-ng` has one trigger**, `linux-kernel`: it is one of
+`linux-kernel`'s `package.toml` blocks (its `ipoe`/`vlan_mon` kernel modules
+are OOT, same kernel-ABI coupling as every other OOT module). It links
+against the `vpp-dev`/`libvppinfra-dev` packages that `build-accel-ppp-ng.sh`
+downloads from the APT repository, not against the DozenOS `vpp` build, so
+`vpp` is no trigger. The build job's `linux-kernel`-family special case
+(below) covers `accel-ppp-ng`, not a separate `scripts/package-build/accel-ppp-ng/`
 path.
 
 **"Generic-ISO HARD deps" are intentionally NOT encoded as rebuild edges.**
@@ -261,7 +259,6 @@ run against the real shipped `dep-graph/dep-graph.json`):
 
 ```
 $ resolve-rebuild-set.sh vpp
-accel-ppp-ng
 vpp
 
 $ resolve-rebuild-set.sh linux-kernel
@@ -360,8 +357,7 @@ qat
 realtek-r8126
 realtek-r8152
 
-$ resolve-rebuild-set.sh dozenos-vpp-patches   # new edge, 2-hop closure
-accel-ppp-ng
+$ resolve-rebuild-set.sh dozenos-vpp-patches
 dozenos-vpp-patches
 vpp
 
@@ -555,7 +551,7 @@ independent sender copies. `sync.yml.template`'s byte-stability guarantee
   $ nodes-to-build-units.sh vyconf          # opam-pin alias, no recipe dir
   [{"recipe":"dozenos-1x"}]
   $ nodes-to-build-units.sh dozenos-vpp-patches
-  [{"recipe":"linux-kernel","kernel_blocks":["accel-ppp-ng","linux-kernel"]},{"recipe":"vpp"}]
+  [{"recipe":"vpp"}]
   $ nodes-to-build-units.sh squid           # flagged unmappable
   []   # + a warning on stderr, exit 0
   ```

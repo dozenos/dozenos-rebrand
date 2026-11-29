@@ -17,8 +17,7 @@ linux-kernel store excluded — see §4). Cross-references: `DISTRIBUTION.md`
 ## 1. Design: keys are content-derived, never run-derived
 
 A package build is a pure function of its inputs. The cache key for a build
-unit (a `scripts/package-build/<dir>` recipe; unit `linux-kernel` also
-covers `vpp`, which the kernel leg builds internally) hashes exactly:
+unit (a `scripts/package-build/<dir>` recipe) hashes exactly:
 
 1. **The recipe dir's git tree hash** — any recipe edit, pin bump, patch.
 2. **Branch-tracking scm entries** in the unit's `package.toml`s: entries
@@ -32,7 +31,7 @@ covers `vpp`, which the kernel leg builds internally) hashes exactly:
    a `dozenos/*` mirror contributes its rolling HEAD. This is what makes
    `dozenos-1x`'s key include the `vyconf` + `dozenos1x-config` mirrors
    (opam-pinned build inputs that appear in NO `package.toml`) and
-   `linux-kernel`'s include `dozenos-vpp-patches`.
+   `vpp`'s include `dozenos-vpp-patches`.
 4. **Global inputs** shared by every recipe: `scripts/package-build/build.py`,
    `data/defaults.toml` (kernel version lives there), and the rebrand
    toolkit's `rename-transform.sh` (every recipe's `pre_build_hook`).
@@ -77,7 +76,7 @@ the units that changed that day.
 Originally `rebuild-dispatch.yml` narrowed kernel-family builds to the
 resolved blocks (`build.py --packages ...`, item #30) and was therefore
 excluded from storing `linux-kernel` entries: the narrowed output is a
-SUBSET of the full family (kernel + every OOT module + vpp), and a cache
+SUBSET of the full family (kernel + every OOT module), and a cache
 entry whose tag claims the full unit while holding a subset would hand a
 later image build an ISO missing driver debs — that is the "pollution" the
 exclusion prevented.
@@ -89,8 +88,6 @@ linux-kernel branch is back to an unfiltered full-family build — identical
 to the image build's kernel leg, hence complete, hence storable — and the
 store exclusion is lifted. One kernel-input change now costs ONE full
 family build (in dispatch), which the image build then cache-hits.
-(`vpp`-unit entries stored by dispatch are unused by the image build — vpp
-has no leg of its own there — but harmless.)
 
 ## 5. Hygiene
 
@@ -124,7 +121,6 @@ approved this shape 2026-07-09.
 - Real-key smoke test against the live mirrors: `hvinfo` (1.0s),
   `dozenos-1x` (2.6s — material correctly includes `vyconf` +
   `dozenos1x-config` mirror HEADs), `frr` (1.7s — no lookups, all pins),
-  `linux-kernel` (2.4s — includes `recipe vpp`, `mirror
-  dozenos-vpp-patches`, `scm vpp` stable/2510 + rolling lines).
+  `linux-kernel` (2.4s).
 - Both workflows: `yaml.safe_load` OK, `actionlint` clean, zero `vyos`
   tokens in `rebuild-dispatch.yml` (ships to the mirror via overlay).
